@@ -1,0 +1,22 @@
+{% extends "layout.html" %}
+
+{% block title %}
+    Rooms
+{% endblock %}
+
+{% block content %}
+    <section>
+    <h1>Rooms<h1>
+
+    {% for room in rooms %}
+        <article class="room">
+            <h2>{{ room.id }}<H2>
+            <p>{{ room.user_prompt }}</p>
+            <p>{{ room.created_at }}</p>
+        </article>
+    {% endfor %}
+    </section>
+{% endblock %}
+
+
+
