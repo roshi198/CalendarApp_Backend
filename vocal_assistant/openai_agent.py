@@ -9,7 +9,7 @@ client = OpenAI(
 )
 
 class OpenAIAgent:
-    def get_response(self, command):
+    def get_response(command):
         response = client.chat.completions.create(
             model="gpt-3.5-turbo",
             messages=[
