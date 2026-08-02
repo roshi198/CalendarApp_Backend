@@ -8,3 +8,12 @@ class Room(models.Model):
     ai_response = models.TextField(max_length=100, default="", null=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
+class Response(models.Model):
+    user_prompt = models.CharField(max_length=50, unique=False)
+    context = models.TextField(max_length=100, default="", null=True)
+    day = models.CharField(null=True)
+    month = models.CharField(null=True)
+    year = models.CharField(null=True)
+    hours = models.CharField(null=True)
+    minutes = models.CharField(null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
