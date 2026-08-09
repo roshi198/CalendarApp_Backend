@@ -5,7 +5,11 @@ import random
 # Create your models here.
 class Room(models.Model):
     user_prompt = models.CharField(max_length=50, unique=False)
+    get_conversation = models.TextField(max_length=500, unique=False)
+    get_confirm = models.BooleanField()
     ai_response = models.TextField(max_length=100, default="", null=True)
+    need_context = models.BooleanField()
+    need_confirm = models.BooleanField()
     created_at = models.DateTimeField(auto_now_add=True)
 
 class Response(models.Model):

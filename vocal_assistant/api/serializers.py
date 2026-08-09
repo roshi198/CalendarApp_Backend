@@ -4,9 +4,11 @@ from openai_agent import OpenAIAgent
 import json
 
 class AIGenerator:
-    def generate_ai_response(user_prompt):
+
+
+    def generate_ai_response(user_prompt, context, confirm):
         while True: 
-            response = OpenAIAgent.get_response(user_prompt)
+            response = OpenAIAgent.get_response(user_prompt, context, confirm)
             if (response != ""):
                 break
         return response
@@ -21,11 +23,22 @@ class AIGenerator:
 
 class RequestBaseSerializer(serializers.ModelSerializer):
     user_prompt = serializers.CharField()
+    get_conversation = serializers.CharField()
+    get_confirm = serializers.BooleanField()
     ai_response = serializers.CharField(read_only=True)
+    need_context = serializers.BooleanField(read_only=True)
+    need_confirm = serializers.BooleanField(read_only=True)
 
     def create(self, validated_data):
         user_prompt = validated_data.get('user_prompt')
-        validated_data['ai_response'] = AIGenerator.generate_ai_response(user_prompt)
+        get_conversation = validated_data.get('get_conversation')
+        get_confirm = validated_data.get('get_confirm')
+        generated_list = json.loads(AIGenerator.generate_ai_response(user_prompt, get_conversation, get_confirm))
+
+        validated_data['ai_response'] = generated_list["response"]
+        validated_data['need_context'] = generated_list["need_context"]
+        validated_data['need_confirm'] = generated_list["need_confirm"]
+        
         return super().create(validated_data)
 
     class Meta:
@@ -57,7 +70,7 @@ class ResponseBaseSerializer(serializers.ModelSerializer):
 class RoomSerializer(RequestBaseSerializer):
     class Meta:
         model = Room
-        fields = ('id', 'user_prompt', 'ai_response', 'created_at')
+        fields = ('id', 'user_prompt', 'get_conversation', 'get_confirm', 'ai_response', "need_context", "need_confirm", 'created_at')
         
 
 class ResponseSerializer(ResponseBaseSerializer):
