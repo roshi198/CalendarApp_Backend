@@ -13,9 +13,9 @@ class AIGenerator:
                 break
         return response
     
-    def generate_ai_extraction(user_prompt):
+    def generate_ai_extraction(user_prompt, context):
             while True: 
-                response = OpenAIAgent.get_extraction(user_prompt)
+                response = OpenAIAgent.get_extraction(user_prompt, context)
                 if (response != ""):
                     break
             return response
@@ -46,7 +46,8 @@ class RequestBaseSerializer(serializers.ModelSerializer):
 
 class ResponseBaseSerializer(serializers.ModelSerializer):
     user_prompt = serializers.CharField()
-    context = serializers.CharField(read_only=True)
+    get_conversation = serializers.CharField()
+    context = serializers.IntegerField(read_only=True)
     day = serializers.IntegerField(read_only=True)
     month = serializers.IntegerField(read_only=True)
     year = serializers.IntegerField(read_only=True)
@@ -55,7 +56,8 @@ class ResponseBaseSerializer(serializers.ModelSerializer):
 
     def create(self, validated_data):
         user_prompt = validated_data.get('user_prompt')
-        generated_list = json.loads(AIGenerator.generate_ai_extraction(user_prompt))
+        get_conversation = validated_data.get('get_conversation')
+        generated_list = json.loads(AIGenerator.generate_ai_extraction(user_prompt, get_conversation))
         validated_data['context'] = generated_list["event_context"]
         validated_data['day'] = generated_list["day"]
         validated_data['month'] = generated_list["month"]

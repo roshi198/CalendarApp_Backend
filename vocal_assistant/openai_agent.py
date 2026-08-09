@@ -142,7 +142,9 @@ class OpenAIAgent:
             assistant_reply = confirm.choices[0].message.content
             return assistant_reply
 
-    def get_extraction(command):
+    def get_extraction(command, context):
+
+        command = command = f"Message: {command} Your Previous Responses: {context}"
         response = client.chat.completions.create(
         model="gpt-4o-mini",
         temperature=0,

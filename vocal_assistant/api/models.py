@@ -14,6 +14,7 @@ class Room(models.Model):
 
 class Response(models.Model):
     user_prompt = models.CharField(max_length=50, unique=False)
+    get_conversation = models.TextField(max_length=500, unique=False)
     context = models.TextField(max_length=100, default="", null=True)
     day = models.CharField(null=True)
     month = models.CharField(null=True)
