@@ -22,6 +22,14 @@ response_prompt = f'''
 
     If the context is provided, ask them for confirmation of the action they want to execute. Set the need_confirm parameter to true and need_context to false to reflect this.
 
+    Based on the user input and context, find the raw value of these parameters:
+        
+        - Day (e.g. 25th => 25, Twenty-fifth => 25)
+        - Month (e.g August => 8) (This is important, raw value of the month, not the name)
+        - Year (e.g. 2026)
+        - Hour (e.g. 6:XX pm => 18) 
+        - Minutes (e.g. XX:30 => 30)
+
     Base all of your answers from Your Previous Responses.
 
 '''
@@ -43,6 +51,14 @@ command_prompt = f'''
     If the message is unclear, respond with a question asking for clarification. Set need_context to False and need_confirm to True.
 
     If the message is clear and confirmation is provided, set both need_context and need_confirm to False.
+
+    For event_context variable, provide a number, not a string:
+    
+    - event_context:
+        - If the conversation started with "Set an appointment" or similar phrasing, set it to 1.
+        - If the conversation started with "Remove an appointment" or similar phrasing, set it to 2.
+        - If the conversation started with "Modify an appointment" or similar phrasing, set it to 3.
+        - If other wording is used that doesn't match the above options, or doesn't include specific instructions, set it to blank.
 
 '''
 
@@ -102,9 +118,13 @@ class OpenAIAgent:
                     "properties": {
                         "response": {"type": "string"},
                         "need_context": {"type": "boolean"},
-                        "need_confirm": {"type": "boolean"}
+                        "need_confirm": {"type": "boolean"},
+                        "event_context": {"type": "integer"},
+                        "day": {"type": "integer"},
+                        "month": {"type": "integer"},
+                        "year": {"type": "integer"},
                     },
-                    "required": ["response", "need_context", "need_confirm"],
+                    "required": ["response", "need_context", "need_confirm", "event_context", "day", "month", "year"],
                     "additionalProperties": False
                 },
                 "strict": True   
@@ -159,12 +179,12 @@ class OpenAIAgent:
                 "schema": {
                     "type": "object",
                     "properties": {
-                        "day": {"type": "string"},
-                        "month": {"type": "string"},
-                        "year": {"type": "string"},
-                        "hours": {"type": "string"},
-                        "minutes": {"type": "string"},
-                        "event_context": {"type": "string"},
+                        "day": {"type": "integer"},
+                        "month": {"type": "integer"},
+                        "year": {"type": "integer"},
+                        "hours": {"type": "integer"},
+                        "minutes": {"type": "integer"},
+                        "event_context": {"type": "integer"},
                     },
                     "required": ["day", "month", "year", "hours", "minutes", "event_context"],
                     "additionalProperties": False

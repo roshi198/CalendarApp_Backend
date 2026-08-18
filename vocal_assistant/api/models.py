@@ -10,6 +10,10 @@ class Room(models.Model):
     ai_response = models.TextField(max_length=100, default="", null=True)
     need_context = models.BooleanField()
     need_confirm = models.BooleanField()
+    day = models.CharField(null=True)
+    month = models.CharField(null=True)
+    year = models.CharField(null=True)
+    event_context = models.CharField(null=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
 class Response(models.Model):

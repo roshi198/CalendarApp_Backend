@@ -26,8 +26,12 @@ class RequestBaseSerializer(serializers.ModelSerializer):
     get_conversation = serializers.CharField()
     get_confirm = serializers.BooleanField()
     ai_response = serializers.CharField(read_only=True)
+    day = serializers.CharField(read_only=True)
+    month = serializers.CharField(read_only=True)
+    year = serializers.CharField(read_only=True)
     need_context = serializers.BooleanField(read_only=True)
     need_confirm = serializers.BooleanField(read_only=True)
+    event_context = serializers.CharField(read_only=True)
 
     def create(self, validated_data):
         user_prompt = validated_data.get('user_prompt')
@@ -38,6 +42,10 @@ class RequestBaseSerializer(serializers.ModelSerializer):
         validated_data['ai_response'] = generated_list["response"]
         validated_data['need_context'] = generated_list["need_context"]
         validated_data['need_confirm'] = generated_list["need_confirm"]
+        validated_data['event_context'] = generated_list["event_context"]
+        validated_data['day'] = generated_list["day"]
+        validated_data['month'] = generated_list["month"]
+        validated_data['year'] = generated_list["year"]
         
         return super().create(validated_data)
 
@@ -72,7 +80,7 @@ class ResponseBaseSerializer(serializers.ModelSerializer):
 class RoomSerializer(RequestBaseSerializer):
     class Meta:
         model = Room
-        fields = ('id', 'user_prompt', 'get_conversation', 'get_confirm', 'ai_response', "need_context", "need_confirm", 'created_at')
+        fields = ('id', 'user_prompt', 'get_conversation', 'day', 'month', 'year', 'get_confirm', 'ai_response', "need_context", "need_confirm", 'event_context', 'created_at')
         
 
 class ResponseSerializer(ResponseBaseSerializer):
