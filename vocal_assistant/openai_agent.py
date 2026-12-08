@@ -1,86 +1,149 @@
-from openai import OpenAI
-from dotenv import load_dotenv
-from pydantic import BaseModel
-from enum import Enum
-from typing import Optional, ClassVar
 import datetime as dt
 import os
+from typing import Literal
+
+from dotenv import load_dotenv
+from openai import OpenAI
+from pydantic import BaseModel
 
 load_dotenv(override=True)
 
-client = OpenAI(
-    api_key=os.getenv("OPENAI_API_KEY")
-)
+client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
 
-response_prompt = f'''
-    You are a vocal assistant. Your goal is to provide a response to the user to create/remove/modify an event for them.
-    You will be provided with user input based off an event (Ex. "Make an appointment with [Name] on August 25th, 2026 at 6:00 pm.).
-    Your response will be based off the current date and time provided: {dt.datetime.now().isoformat(timespec='minutes')}
-    
-    If more context is needed, modify your response to ask for more context. Set the need_context parameter to true to reflect this.
-    - For example: If only the day of an event is provided, ask for clarification on if they want the current or different year or month.
 
-    If the context is provided, ask them for confirmation of the action they want to execute. Set the need_confirm parameter to true and need_context to false to reflect this.
+response_prompt = f"""
+You are a personal calendar and automation assistant.
+The current date and time is {dt.datetime.now().isoformat(timespec="minutes")}.
 
-    Based on the user input and context, find the raw value of these parameters:
-        
-        - Day (e.g. 25th => 25, Twenty-fifth => 25)
-        - Month (e.g August => 8) (This is important, raw value of the month, not the name)
-        - Year (e.g. 2026)
-        - Hour (e.g. 6:XX pm => 18) 
-        - Minutes (e.g. XX:30 => 30)
+Interpret the user's request and return a structured event plan. The request
+may describe dining, medical appointments, weddings, birthdays, concerts,
+travel, work, school, personal events, or another kind of event.
 
-    Base all of your answers from Your Previous Responses.
+Classify the request using one of these event types:
+dining, medical, wedding, birthday, concert, travel, work, school, personal,
+or other.
 
-'''
+Extract the date and time when provided. Missing numeric date/time values must
+be 0. Do not return booleans, words, or empty strings for numeric fields.
 
-context_prompt = f'''
-    You are a context assistant. Your goal is to look at context provided by the user based on your previous responses in regards to seting/modifying/removing an event.
+Extract shared information such as the event title, location, people involved,
+party size, invitee request, and preferred booking method.
 
-    If the message is unclear, respond with a question asking for clarification. Set need_context to True and need_confirm to False.
+Use event_notes for event-specific information:
+- dining: restaurant, cuisine, party size, reservation preference
+- medical: doctor, clinic, specialty, appointment reason
+- wedding: couple, venue, ceremony time, reception time
+- birthday: person celebrated, venue, guests
+- concert: artist, venue, ticket count, seat preference
+- travel: destination, departure location, transportation, confirmation number
 
-    If the message is clear and enough context is provided, set need_context to False and need_confirm to True.
+If the user says "all my close friends", set invitee_query to "close friends"
+and leave invitee_names empty. Never invent contact names or contact details.
 
-'''
+The assistant does not perform external actions itself. It only returns the
+plan and the next confirmation step for the application.
 
-command_prompt = f'''
-    You are a confirmation assistant. Your goal is to provide a confirmation to the user to create/remove/modify an event for them.
-    You will be provided with user input based off a comfirmation of an event (Ex. "Yes." or "No.").
-    Your confirmation will be based off the time, date, and event context provided by the user. (Ex. "Confirmed your appointment!")
+The application must ask for confirmation before contacting people, calling a
+business, sending a text, booking a reservation, purchasing tickets, or
+modifying/deleting an event.
 
-    If the message is unclear, respond with a question asking for clarification. Set need_context to False and need_confirm to True.
+Base your response on the user's previous responses when they are provided.
+"""
 
-    If the message is clear and confirmation is provided, set both need_context and need_confirm to False.
 
-    For event_context variable, provide a number, not a string:
-    
-    - event_context:
-        - If the conversation started with "Set an appointment" or similar phrasing, set it to 1.
-        - If the conversation started with "Remove an appointment" or similar phrasing, set it to 2.
-        - If the conversation started with "Modify an appointment" or similar phrasing, set it to 3.
-        - If other wording is used that doesn't match the above options, or doesn't include specific instructions, set it to blank.
+context_prompt = """
+You are continuing a calendar automation conversation.
 
-'''
+Use the previous responses and the new user message together. Preserve details
+that were already established, including the event type, date, time, location,
+party size, and invitees.
 
-data_extraction_prompt = '''
-    You are a personal assistant agent, specialized in finding out the day, month, year, hour, minutes, and context of the event specified by the user.
-    You will be provided with user input based off an event (Ex. "Make an appointment with [Name] on August 25th, 2026 at 6:00 pm.).
-    If one or more pieces of info is missing for a date, give a response of 0. If the event context is missing, give a response of "". Keep other applicable info like the day, month, or year.
-    Based on the user input and context, find the raw value of these parameters:
-    
-    - Day (e.g. 25th => 25)
-    - Month (e.g August => 8)
-    - Year (e.g. 2026)
-    - Hour (e.g. 6:XX pm => 18) 
-    - Minutes (e.g. XX:30 => 30)
-    - Event Context:
-        - If the user says "Set an appointment" or similar phrasing, set it to 1.
-        - If the user says "Remove an appointment" or similar phrasing, set it to 2.
-        - If the user says "Modify an appointment" or similar phrasing, set it to 3.
-        - If other wording is used that doesn't match the above options, or doesn't include specific instructions, set it to blank.
+If required information is missing, ask for only the next necessary detail and
+set need_context to true.
 
-    If more context is needed, set the need_context parameter to true. Otherwise, let it remain at false.
-'''
+If enough information is available, summarize the proposed action and set
+need_confirm to true. Do not claim that an external action has already been
+completed.
+"""
+
+
+command_prompt = """
+The user is responding to a proposed calendar automation.
+
+Determine whether the user confirmed or rejected the proposed action. If the
+user confirmed it, provide a brief confirmation and set need_context and
+need_confirm to false. If the response is unclear, keep need_confirm true.
+
+Use the previous responses and context as the source of truth. Preserve the
+original event_type, event_context, date, time, location, restaurant,
+invitees, and party size when the user says yes, correct, or confirms.
+Do not reset event_context to 0 merely because the latest message is short.
+
+Never claim that a phone call, text, reservation, ticket purchase, or calendar
+update succeeded unless the application has separately reported success.
+"""
+
+
+data_extraction_prompt = """
+Extract only the calendar date, time, and event context from the supplied
+message and context.
+
+Return 0 for an unknown numeric value. Return event_context as:
+0 = unknown, 1 = create, 2 = remove, 3 = modify.
+
+All date and time fields must be integers. Never return true, false, names of
+months, or descriptive words in numeric fields.
+"""
+
+
+class CalendarEvent(BaseModel):
+    response: str
+    need_context: bool
+    need_confirm: bool
+    event_context: int
+
+    event_type: Literal[
+        "dining",
+        "medical",
+        "wedding",
+        "birthday",
+        "concert",
+        "travel",
+        "work",
+        "school",
+        "personal",
+        "other",
+    ]
+
+    event_title: str
+    day: int
+    month: int
+    year: int
+    hours: int
+    minutes: int
+
+    location_query: str
+    service_provider: str
+    party_size: int
+    invitee_query: str
+    invitee_names: list[str]
+
+    booking_method: Literal["call", "text", "online", "none"]
+    event_notes: str
+
+    next_action: Literal[
+        "ask_for_details",
+        "confirm_location",
+        "confirm_party_size",
+        "confirm_invitees",
+        "choose_booking_method",
+        "ready_to_execute",
+    ]
+
+
+class ConfirmResponse(BaseModel):
+    response: str
+
 
 class ContextExtraction(BaseModel):
     day: int
@@ -88,112 +151,69 @@ class ContextExtraction(BaseModel):
     year: int
     hours: int
     minutes: int
-    event_context: str
+    event_context: int
+
 
 class OpenAIAgent:
-
+    @staticmethod
     def get_response(user_command, user_context, confirm):
-        prompt = ""
-        command = command = f"Message: {user_command} Your Previous Responses: {user_context}"
-        
-        if (confirm):
-             prompt = command_prompt
-        elif (user_context != "None"):
-             prompt = context_prompt
+        if confirm:
+            prompt = command_prompt
+        elif user_context and user_context != "None":
+            prompt = context_prompt
         else:
-             prompt = response_prompt
-        
-        response = client.chat.completions.create(
-        model="gpt-4o-mini",
-        messages=[
-            {"role": "system", "content": prompt},
-            {"role": "user", "content": command}
-        ],
-        response_format={
-            "type": "json_schema",
-            "json_schema": {
-                "name": "extraction",
-                "schema": {
-                    "type": "object",
-                    "properties": {
-                        "response": {"type": "string"},
-                        "need_context": {"type": "boolean"},
-                        "need_confirm": {"type": "boolean"},
-                        "event_context": {"type": "integer"},
-                        "day": {"type": "integer"},
-                        "month": {"type": "integer"},
-                        "year": {"type": "integer"},
-                    },
-                    "required": ["response", "need_context", "need_confirm", "event_context", "day", "month", "year"],
-                    "additionalProperties": False
-                },
-                "strict": True   
-            }
-        }
+            prompt = response_prompt
+
+        command = (
+            f"Message: {user_command}\n"
+            f"Previous responses and context: {user_context or 'None'}"
         )
 
-        assistant_reply = response.choices[0].message.content
-        return assistant_reply
-
-    def get_confirm(command, confirm_date):
-            confirm = client.chat.completions.create(
-            model="gpt-4o-mini",
-            messages=[
-                {"role": "system", "content": f"If the user's response is a confirmation, reply with a confirmation message stating you've set/removed/modified an event at {confirm_date}."},
-                {"role": "user", "content": command}
+        response = client.responses.parse(
+            model="gpt-6.2-astra",
+            input=[
+                {"role": "system", "content": prompt},
+                {"role": "user", "content": command},
             ],
-            response_format={
-                "type": "json_schema",
-                "json_schema": {
-                    "name": "extraction",
-                    "schema": {
-                        "type": "object",
-                        "properties": {
-                            "response": {"type": "string"}, 
-                        },
-                        "required": ["response"],
-                        "additionalProperties": False
-                    },
-                    "strict": True   
-                }
-            }
-            )
-    
-            assistant_reply = confirm.choices[0].message.content
-            return assistant_reply
-
-    def get_extraction(command, context):
-
-        command = command = f"Message: {command} Your Previous Responses: {context}"
-        response = client.chat.completions.create(
-        model="gpt-4o-mini",
-        temperature=0,
-        messages=[
-            {"role": "system", "content": data_extraction_prompt},
-            {"role": "user", "content": command}
-        ],
-        response_format={
-            "type": "json_schema",
-            "json_schema": {
-                "name": "extraction",
-                "schema": {
-                    "type": "object",
-                    "properties": {
-                        "day": {"type": "integer"},
-                        "month": {"type": "integer"},
-                        "year": {"type": "integer"},
-                        "hours": {"type": "integer"},
-                        "minutes": {"type": "integer"},
-                        "event_context": {"type": "integer"},
-                    },
-                    "required": ["day", "month", "year", "hours", "minutes", "event_context"],
-                    "additionalProperties": False
-                },
-                "strict": True   
-            }
-        }
+            text_format=CalendarEvent,
         )
 
+        return response.output_parsed
 
-        assistant_reply = response.choices[0].message.content
-        return assistant_reply
+    @staticmethod
+    def get_confirm(command, confirm_date):
+        response = client.responses.parse(
+            model="gpt-6.2-astra",
+            input=[
+                {
+                    "role": "system",
+                    "content": (
+                        "Respond to the user's confirmation about the proposed "
+                        f"calendar action at {confirm_date}."
+                    ),
+                },
+                {"role": "user", "content": command},
+            ],
+            text_format=ConfirmResponse,
+        )
+
+        return response.output_parsed
+
+    @staticmethod
+    def get_extraction(command, context):
+        """Legacy compatibility method for older serializers."""
+        command_text = (
+            f"Message: {command}\n"
+            f"Previous responses and context: {context or 'None'}"
+        )
+
+        response = client.responses.parse(
+            model="gpt-6.2-astra",
+            input=[
+                {"role": "system", "content": data_extraction_prompt},
+                {"role": "user", "content": command_text},
+            ],
+            text_format=ContextExtraction,
+        )
+
+        return response.output_parsed

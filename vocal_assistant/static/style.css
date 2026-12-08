@@ -1,0 +1,10 @@
+label {
+  display: block;
+  font:
+    1rem "Times New Roman", Times, serif;
+}
+
+input,
+label {
+  margin: 0.4rem 0;
+}

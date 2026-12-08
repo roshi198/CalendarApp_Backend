@@ -1,0 +1,66 @@
+{% load static %}
+
+<link rel="stylesheet" href="{% static 'style.css' %}" />
+<script src="{% static 'myfirst.js' %}" defer></script>
+
+{% block title %}
+    Calendar
+{% endblock %}
+
+{% block content %}
+    <section>
+        <form>
+            <div>
+                <label for="event">
+                    Add New Event (10 to 100 characters):
+                </label>
+                <input
+                    class="calendar_name"
+                    type="text"
+                    id="cal_idea"
+                    name="event"
+                    required
+                    minlength="0"
+                    maxlength="100"
+                    size="100"
+                />
+                <button onClick="" class="calendar_name" type="button" value = 'Add New' id = 'addCal' size=15>
+                    Add New
+                </button>
+            </div>
+        </form>
+        <ol
+            class="calendar_name" id = "list_cal">
+        </ol>
+    </section>
+
+{% endblock %}
+
+
+Events
+
+    <section>
+        <form>
+            <div>
+                <label for="event">
+                    Add New Event (10 to 100 characters):
+                </label>
+                <input
+                    class="event_name"
+                    type="text"
+                    id="event_idea"
+                    name="event"
+                    required
+                    minlength="0"
+                    maxlength="100"
+                    size="100"
+                />
+                <button onClick="" class="event_name" type="button" value = 'Add New' id = 'addEvent' size=15>
+                    Add New
+                </button>
+            </div>
+        </form>
+        <ol
+            class="event_name" id = "list_event">
+        </ol>
+    </section>
